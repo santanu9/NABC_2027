@@ -3,7 +3,9 @@ import { DAYS, D, api, configured, requestLink, signInGoogle, redirectError, com
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STATUS = { todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' };
+const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const CATS = ['AV', 'Tent', 'Venue', 'Expo', 'Registration', 'Program', 'Food', 'Security', 'Volunteers', 'Transport', 'Other'];
+let introDone = false;
 let S = null;            // view state: D + days + me
 let view = 'plan', day = 'all', layout = 'list';
 
@@ -49,9 +51,10 @@ async function start(user) {
   document.body.classList.remove('locked'); $('#login').hidden = true;
   $('#who').innerHTML = `${esc(me.email)} <small>${me.role}</small> <button class="btn sm" id="logout">Log out</button>`;
   $('#logout').onclick = () => logout();
-  $('#addTaskTop').hidden = !isAdmin();
+  $('#addTaskTop').hidden = !isAdmin(); $('#fab').hidden = !isAdmin();
   document.querySelector('[data-view="settings"]').hidden = !isAdmin();
   if (!isAdmin() && view === 'settings') view = 'plan';
+  if (!introDone) { introDone = true; document.body.classList.add('intro'); setTimeout(() => document.body.classList.remove('intro'), 800); }
   subscribe((d) => { if (!S) return; Object.assign(S, { venues: d.venues, milestones: d.milestones, tasks: d.tasks, settings: d.settings }); if (!$('#dlg').open) render(); },
     () => showDenied(me.email));
 }
@@ -74,6 +77,7 @@ function dueChip(t) {
 /* ---------- navigation ---------- */
 document.querySelectorAll('#mainnav button').forEach((b) => b.onclick = () => { view = b.dataset.view; render(); });
 $('#addTaskTop').onclick = () => taskDialog();
+$('#fab').onclick = () => taskDialog();
 ['q', 'fStatus', 'fVenue'].forEach((id) => $('#' + id).addEventListener('input', renderTasks));
 $('#hideDone').onchange = (e) => { hideDone = e.target.checked; renderTasks(); };
 $('#grp').onchange = (e) => { group = e.target.value; renderTasks(); };
@@ -126,7 +130,7 @@ function renderPlan() {
   $('#hideDone').checked = hideDone; $('#grp').value = group;
 
   const c = (s) => inDay.filter((t) => t.status === s).length, od = inDay.filter(isOverdue).length;
-  $('#stats').innerHTML = `<span><b>${inDay.length}</b> tasks</span><span class="s1">${c('todo')} to do</span><span class="s2">${c('in_progress')} in progress</span><span class="s3">${c('blocked')} blocked</span><span class="s4">${c('done')} done</span>${od ? `<span class="s5">${od} overdue</span>` : ''}`;
+  $('#stats').innerHTML = `<span><b>${inDay.length.toLocaleString()}</b> ${inDay.length === 1 ? 'task' : 'tasks'}</span><span class="s1">${c('todo')} to do</span><span class="s2">${c('in_progress')} in progress</span><span class="s3">${c('blocked')} blocked</span><span class="s4">${c('done')} done</span>${od ? `<span class="s5">${od} overdue</span>` : ''}`;
 
   const ms = S.milestones.filter((m) => day === 'all' || m.day === day).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
   $('#dayKeys').innerHTML = ms.length ? `<details class="keys"><summary>Key start times <small>(${ms.length})</small></summary><div class="keylist">${ms.map((m) =>
@@ -158,10 +162,10 @@ function row(t) {
   return `<div class="row s-${t.status} ${isOpen ? 'open' : ''}" data-id="${t.id}" ${canEdit(t) ? 'draggable="true"' : ''}>
     <div class="rmain" data-toggle="${t.id}">
       <span class="rtime">${esc(fmtDT(t.startDate, t.startTime))}</span>
-      <span class="rtitle">${esc(t.title)} ${t.priority === 'high' ? '<span class="flag" title="High priority">●</span>' : ''}</span>
-      <span class="rdept"><span class="dot" style="background:${deptColor(t.category)}"></span>${esc(t.category)}</span>
-      <span class="rven">${esc(venueName(t.venue))}</span>
-      <span class="rlead">${lead}</span>
+      <span class="rtitle" title="${esc(t.title)}">${esc(t.title)} ${t.priority === 'high' ? '<span class="flag" title="High priority">●</span>' : ''}</span>
+      <span class="rdept" title="${esc(t.category)}"><span class="dot" style="background:${deptColor(t.category)}"></span><span class="dt">${esc(t.category)}</span></span>
+      <span class="rven" title="${esc(venueName(t.venue))}">${esc(venueName(t.venue))}</span>
+      <span class="rlead" title="${esc(t.leadName || t.leadEmail || '')}">${lead}</span>
       <span class="reta">${esc(fmtDT(t.eta.slice(0, 10), t.eta.slice(11, 16)))}${isOverdue(t) ? ' <b class="late">Overdue</b>' : ''}</span>
       <select class="stsel st-${t.status}" data-id="${t.id}" ${canEdit(t) ? '' : 'disabled'}>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
     </div>${detail}</div>`;
@@ -169,7 +173,7 @@ function row(t) {
 
 function renderTasks() {
   const list = filtered(), box = $('#tasks');
-  if (!list.length) { box.innerHTML = '<div class="empty">No tasks match these filters.</div>'; return; }
+  if (!list.length) { box.innerHTML = S.tasks.length ? '<div class="empty">No tasks match these filters. <button class="btn sm" id="clr">Clear filters</button></div>' : `<div class="empty">No tasks yet.${isAdmin() ? ' Use <b>Add task</b> to create the first one.' : ''}</div>`; const c = $('#clr'); if (c) c.onclick = () => { dept = ''; ['q', 'fStatus', 'fVenue'].forEach((id) => { $('#' + id).value = ''; }); hideDone = false; renderPlan(); }; return; }
   const head = '<div class="rhead"><span>Start</span><span>Task</span><span>Dept</span><span>Venue</span><span>Lead</span><span>End / ETA</span><span>Status</span></div>';
   if (layout === 'board') {
     box.innerHTML = '<div class="board">' + Object.entries(STATUS).map(([k, v]) => {
@@ -293,7 +297,7 @@ function renderVenues() {
   $('#v-venues').innerHTML = `<div class="panel"><h2>Venue — Cow Palace</h2><p class="hint">2600 Geneva Avenue, Daly City, CA 94014 · Details from <a href="https://nabc2027.org/venue" target="_blank" rel="noopener">nabc2027.org/venue</a></p></div>
   <div class="grid2">${S.venues.map((v) => {
     const ts = S.tasks.filter((t) => t.venue === v.id), done = ts.filter((t) => t.status === 'done').length;
-    return `<div class="venue"><h3>${esc(v.name)}</h3><p>${esc(v.notes)}</p><div class="cnt">${ts.length} tasks · ${done} done</div>
+    return `<div class="venue"><h3>${esc(v.name)}</h3><p>${esc(v.notes)}</p><div class="cnt">${plural(ts.length, 'task')} · ${done} done</div>
       <div style="margin-top:8px"><button class="btn sm" data-vf="${v.id}">View tasks</button> ${isAdmin() ? `<button class="btn sm" data-ve="${v.id}">Edit notes</button>` : ''}</div></div>`;
   }).join('')}</div>`;
   document.querySelectorAll('[data-vf]').forEach((b) => b.onclick = () => { view = 'plan'; day = 'all'; render(); $('#fVenue').value = b.dataset.vf; renderTasks(); });
@@ -337,6 +341,13 @@ async function renderSettings() {
 }
 
 (async () => {
+  const devSet = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).get('data');
+  if (devSet) { // dev-only stress-test mode: fixtures instead of Firebase
+    const { sets, mountToggle } = await import('./dev-fixtures.js');
+    S = { days: DAYS, me: { email: 'dev@local', role: new URLSearchParams(location.search).get('role') || 'admin' }, settings: { reminderHours: [24, 2], overdueReminder: true }, ...(sets[devSet] || sets.demo) };
+    document.body.classList.remove('locked'); $('#login').hidden = true; $('#who').textContent = 'DEV · ' + devSet;
+    $('#addTaskTop').hidden = false; $('#fab').hidden = false; mountToggle(devSet); render(); return;
+  }
   try { await completeLinkIfPresent(); } catch (e) { showLogin('That sign-in link is invalid or expired. Request a new one.'); }
   const re = await redirectError();
   onUser((u) => (u ? start(u) : showLogin(re ? 'Google sign-in did not complete (' + re + '). Open this page directly in Safari or Chrome, not inside another app, and try again.' : '')));

@@ -96,7 +96,7 @@ label{font-size:12px;font-weight:600;color:var(--mut);display:block;margin-botto
 footer{background:var(--navy-d);color:#b9bae0;font-size:12px;padding:18px 0;text-align:center}
 #toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%,12px);background:var(--navy);color:#fff;padding:10px 20px;border-radius:99px;opacity:0;pointer-events:none;z-index:99;border:1px solid var(--gold)}
 pre.log{background:var(--navy-d);color:#d7d8f5;padding:12px;border-radius:10px;font-size:12px;overflow:auto;max-height:220px;white-space:pre-wrap}
-@media(max-width:720px){.card{grid-template-columns:1fr}.acts{flex-direction:row;flex-wrap:wrap}.fg{grid-template-columns:1fr}.mem{grid-template-columns:1fr}#mainnav{margin-left:0;width:100%}.top .btn.gold{display:none}}
+@media(max-width:720px){.fg{grid-template-columns:1fr}.mem{grid-template-columns:1fr}}
 
 /* ---- v2: decluttered plan view ---- */
 .hero{padding:16px 0}.hero:after{display:none}
@@ -222,3 +222,72 @@ dialog[open]::backdrop{animation:fade 200ms ease}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .btn:active,.daytab:active,.dchip:active,#mainnav button:active{transform:none}
 }
+
+/* dev-only fixture switcher (localhost) */
+#devbar{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:#d9d9d9;border-radius:99px;padding:3px;z-index:200;font:12px system-ui}
+#devbar a{padding:5px 12px;border-radius:99px;color:#222;text-decoration:none}#devbar a.on{background:#fff;font-weight:600}
+
+/* ---- v4: worst-case fixes (break-ui), materials/safe areas (apple-design), entrance (choreograph) ---- */
+body{font-family:var(--f-body),'Noto Sans Bengali',system-ui,sans-serif;font-optical-sizing:auto;touch-action:manipulation}
+h1,h2,h3{letter-spacing:-.01em}
+.hero h1{letter-spacing:-.02em;line-height:1.1}
+
+/* Long values must never break layout */
+.rdept{min-width:0}.rdept .dt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rven,.rlead{min-width:0}
+.detail,.detail a,.detail .note,.key,.poc,td,.venue p,.ttl{overflow-wrap:anywhere}
+.detail .note{white-space:pre-wrap}
+.panel{overflow-x:auto}.key{max-width:100%}
+.dgrid>div{min-width:0}
+#toast{max-width:calc(100vw - 32px);text-align:center}
+.empty .btn{margin-left:8px}
+
+/* Materials: translucent header, content scrolls beneath (progressive: solid colour first) */
+.top{background:var(--navy);padding-top:env(safe-area-inset-top)}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  .top{background:rgba(39,41,116,.9);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px)}
+}
+footer{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+
+/* Page entrance: one orchestrated cascade on first load only (rare, so delight is fine) */
+body.intro .daytabs,body.intro .dchips,body.intro .toolbar,body.intro .stats,body.intro #dayKeys,body.intro #tasks{animation:enter-up 360ms var(--ease-out) both}
+body.intro .daytabs{animation-delay:0ms}body.intro .toolbar{animation-delay:45ms}body.intro .dchips{animation-delay:85ms}
+body.intro .stats{animation-delay:120ms}body.intro #dayKeys{animation-delay:150ms}body.intro #tasks{animation-delay:190ms}
+@keyframes enter-up{from{opacity:0;transform:translateY(8px)}}
+
+@media(max-width:860px){
+  /* Header: one compact scrollable row, not a third of the screen */
+  .top-in{gap:8px 12px;padding:8px 14px;flex-wrap:wrap}
+  .brand img{height:36px}.brand b{font-size:17px}.brand span{display:none}
+  #mainnav{margin-left:0;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #mainnav::-webkit-scrollbar{display:none}#mainnav button{flex:none;padding:7px 13px}
+  #who{margin-left:auto;font-size:11px;max-width:60%}#who{overflow:hidden}
+  .hero{padding:10px 0}.hero .eyebrow{display:none}
+  /* Rows become two-line cards: full-width title, then a meta line */
+  .rhead{display:none}
+  .rmain{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:10px 12px;min-height:0}
+  .rmain>span{overflow:visible;text-overflow:clip;white-space:normal}
+  .rtitle{order:1;flex:1 1 100%;font-size:15px}
+  .rtime,.rdept,.reta{order:2;font-size:12.5px}
+  .reta{display:inline!important}.reta::before{content:"→ ";color:var(--mut)}
+  .rven,.rlead{display:none}
+  .stsel{order:3;margin-left:auto}
+  .rdept .dt{max-width:40vw}
+  /* Add task becomes a thumb-reachable floating button */
+  .top #addTaskTop{display:none}
+  #fab:not([hidden]){display:block;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:60;padding:14px 20px;box-shadow:0 8px 24px #0004}
+  .stsel{width:auto}
+}
+/* Dialog as a bottom sheet on phones: drawer curve, anchored to the bottom edge */
+@media(max-width:600px){
+  dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;max-height:94dvh}
+  dialog[open]{animation:sheet 320ms cubic-bezier(.32,.72,0,1)}
+  .db{max-height:calc(94dvh - 130px)}
+  .df{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  #login{align-items:flex-end;padding:0}#loginForm{border-radius:20px 20px 0 0;width:100%;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  #loginForm{animation:sheet 320ms cubic-bezier(.32,.72,0,1)}
+}
+@keyframes sheet{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){body.intro *{animation:none!important}dialog[open],#loginForm{animation:none!important}}
+
+#fab{display:none}
