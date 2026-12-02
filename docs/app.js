@@ -97,7 +97,7 @@ function tick() {
 tick(); setInterval(tick, 30000);
 
 /* ---------- plan ---------- */
-let dept = '', group = 'day', hideDone = false, open = new Set();
+let dept = '', group = 'day', hideDone = false, open = new Set(), justOpened = null;
 const DEPT_COLOR = { AV: '#5b3fa0', Tent: '#b5651d', Venue: '#272974', Expo: '#1c7c86', Registration: '#2f7d4f', Program: '#A3241B', Food: '#c27a00', Security: '#444', Volunteers: '#2a6fb0', Transport: '#7a5c3a', Other: '#777' };
 const deptColor = (d) => DEPT_COLOR[d] || '#777';
 const isOverdue = (t) => t.status !== 'done' && t.eta && etaMs(t) < Date.now();
@@ -146,7 +146,7 @@ function row(t) {
   const isOpen = open.has(t.id);
   const lead = t.leadName || t.leadEmail || t.leadPhone
     ? `${esc(t.leadName || '—')}` : '<span class="none">Unassigned</span>';
-  const detail = isOpen ? `<div class="detail">
+  const detail = isOpen ? `<div class="detail${justOpened === t.id ? ' enter' : ''}">
       ${t.description ? `<p>${esc(t.description)}</p>` : ''}
       <div class="dgrid">
         <div><label>Lead POC</label>${t.leadName || t.leadEmail || t.leadPhone ? `<div>${esc(t.leadName)}</div>${t.leadEmail ? `<div><a href="mailto:${esc(t.leadEmail)}">${esc(t.leadEmail)}</a></div>` : ''}${t.leadPhone ? `<div><a href="tel:${esc(t.leadPhone)}">${esc(t.leadPhone)}</a></div>` : ''}` : '<div class="none">No lead assigned</div>'}</div>
@@ -189,13 +189,13 @@ function renderTasks() {
     box.innerHTML = head + groups.map(([label, ts]) => `${label ? `<div class="ghead">${esc(label)} <small>${ts.length}</small></div>` : ''}${ts.map(row).join('')}`).join('');
   }
   box.querySelectorAll('.stsel').forEach((s) => { s.onclick = (e) => e.stopPropagation(); s.onchange = async () => { await api('PUT', '/api/tasks/' + s.dataset.id, { status: s.value }); toast('Status updated'); refresh(); }; });
-  box.querySelectorAll('[data-toggle]').forEach((r) => r.onclick = () => { const id = r.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); renderTasks(); });
+  box.querySelectorAll('[data-toggle]').forEach((r) => r.onclick = () => { const id = r.dataset.toggle; if (open.has(id)) { open.delete(id); justOpened = null; } else { open.add(id); justOpened = id; } renderTasks(); justOpened = null; });
   box.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => taskDialog(S.tasks.find((t) => t.id === b.dataset.edit)));
   box.querySelectorAll('[data-remind]').forEach((b) => b.onclick = async () => {
     try { const r = await api('POST', `/api/tasks/${b.dataset.remind}/remind`); toast('Reminder queued — it is emailed within about 10 minutes'); }
     catch (e) { toast('Failed: ' + e.message); }
   });
-  box.querySelectorAll('.row[draggable]').forEach((c) => c.ondragstart = (e) => e.dataTransfer.setData('id', c.dataset.id));
+  box.querySelectorAll('.row[draggable]').forEach((c) => { c.ondragstart = (e) => { e.dataTransfer.setData('id', c.dataset.id); c.classList.add('dragging'); }; c.ondragend = () => c.classList.remove('dragging'); });
   box.querySelectorAll('.col').forEach((col) => {
     col.ondragover = (e) => { e.preventDefault(); col.classList.add('over'); };
     col.ondragleave = () => col.classList.remove('over');
